@@ -1,11 +1,13 @@
 "use client";
 
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { useInView } from "react-intersection-observer";
-import { useEffect } from "react";
 
 import PokemonCard from "@/components/PokemonCard";
 import PokemonCardSkeleton from "@/components/PokemonCardSkeleton";
+import type { FilterState } from "@/components/PokemonFilters";
+import PokemonFilters from "@/components/PokemonFilters";
 
 export interface Pokemon {
   id: number;
@@ -83,6 +85,10 @@ const fetchPokemonList = async ({
 
 export default function HomePage() {
   const { ref, inView } = useInView();
+  const [filters, setFilters] = useState<FilterState>({
+    generation: "",
+    types: ["", ""],
+  });
 
   const {
     data,
@@ -104,42 +110,71 @@ export default function HomePage() {
     }
   }, [inView, fetchNextPage, hasNextPage, isFetchingNextPage]);
 
-  if (status === "pending") {
-    return (
-      <main className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-blue-500 to-purple-600 text-white">
-        <div className="container flex flex-col items-center justify-center gap-8 px-4 py-16">
-          <h1 className="text-5xl font-extrabold tracking-tight text-white sm:text-[5rem]">
-            Pokemon <span className="text-yellow-300">API</span>
-          </h1>
+  const allPokemon =
+    data?.pages.flatMap((page: PokemonPageData) => page.pokemon) || [];
 
-          <div className="mt-8">
-            <ul className="grid w-full grid-cols-1 gap-16 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-              {Array.from({ length: 8 }).map((_, index) => (
-                <PokemonCardSkeleton key={index} />
-              ))}
-            </ul>
+  const filteredPokemon = allPokemon.filter((pokemon) => {
+    const matchesGeneration =
+      !filters.generation || pokemon.generation === filters.generation;
+
+    const selectedTypes = filters.types.filter((type) => type);
+    const matchesTypes =
+      selectedTypes.length === 0 ||
+      selectedTypes.every((selectedType) =>
+        pokemon.types?.some((type) => type.type.name === selectedType),
+      );
+
+    return matchesGeneration && matchesTypes;
+  });
+
+  const renderContent = () => {
+    if (status === "pending") {
+      return (
+        <div className="mt-8">
+          <ul className="grid w-full grid-cols-1 gap-16 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, index) => (
+              <PokemonCardSkeleton key={index} />
+            ))}
+          </ul>
+        </div>
+      );
+    }
+
+    if (status === "error") {
+      return <div className="text-lg opacity-90">Error: {error.message}</div>;
+    }
+
+    return (
+      <div className="mt-8">
+        {filteredPokemon.length === 0 ? (
+          <div className="py-12 text-center">
+            <div className="mb-2 text-xl font-medium text-white/80">
+              No Pokemon found matching your filters
+            </div>
+            <div className="text-white/60">
+              Try adjusting your generation or type filters
+            </div>
           </div>
-        </div>
-      </main>
-    );
-  }
+        ) : (
+          <ul className="grid w-full grid-cols-1 gap-16 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            {filteredPokemon.map((p: Pokemon) => (
+              <PokemonCard data={p} key={p.name} />
+            ))}
+          </ul>
+        )}
 
-  if (status === "error") {
-    return (
-      <main className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-blue-500 to-purple-600 text-white">
-        <div className="container flex flex-col items-center justify-center gap-8 px-4 py-16">
-          <h1 className="text-5xl font-extrabold tracking-tight text-white sm:text-[5rem]">
-            Pokemon <span className="text-yellow-300">API</span>
-          </h1>
-          <div className="text-lg opacity-90">Error: {error.message}</div>
-        </div>
-      </main>
+        {hasNextPage && filteredPokemon.length > 0 && (
+          <div ref={ref} className="mt-8 flex justify-center">
+            {isFetchingNextPage ? (
+              <div className="text-lg opacity-90">Loading more Pokemon...</div>
+            ) : (
+              <div className="text-lg opacity-90">Scroll to load more</div>
+            )}
+          </div>
+        )}
+      </div>
     );
-  }
-
-  const allPokemon = data.pages.flatMap(
-    (page: PokemonPageData) => page.pokemon,
-  );
+  };
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-blue-500 to-purple-600 text-white">
@@ -147,26 +182,8 @@ export default function HomePage() {
         <h1 className="text-5xl font-extrabold tracking-tight text-white sm:text-[5rem]">
           Pokemon <span className="text-yellow-300">API</span>
         </h1>
-
-        <div className="mt-8">
-          <ul className="grid w-full grid-cols-1 gap-16 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {allPokemon.map((p: Pokemon) => (
-              <PokemonCard data={p} key={p.name} />
-            ))}
-          </ul>
-
-          {hasNextPage && (
-            <div ref={ref} className="mt-8 flex justify-center">
-              {isFetchingNextPage ? (
-                <div className="text-lg opacity-90">
-                  Loading more Pokemon...
-                </div>
-              ) : (
-                <div className="text-lg opacity-90">Scroll to load more</div>
-              )}
-            </div>
-          )}
-        </div>
+        <PokemonFilters filters={filters} onFiltersChange={setFilters} />
+        {renderContent()}
       </div>
     </main>
   );
