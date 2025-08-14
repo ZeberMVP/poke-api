@@ -2,7 +2,7 @@
 
 import PokemonCard from "@/components/PokemonCard";
 import PokemonCardSkeleton from "@/components/PokemonCardSkeleton";
-import PokemonFilters from "@/components/PokemonFilters";
+import PokemonFilters, { type FilterState } from "@/components/PokemonFilters";
 import { useFilters } from "@/components/FilterContext";
 
 const ITEMS_PER_PAGE_OPTIONS = [20, 40, 60, "All"];
@@ -19,7 +19,7 @@ export default function HomePage() {
     setItemsPerPage,
   } = useFilters();
 
-  const handleFiltersChange = (newFilters: any) => {
+  const handleFiltersChange = (newFilters: FilterState) => {
     setFilters(newFilters);
     setCurrentPage(1);
   };

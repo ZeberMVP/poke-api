@@ -1,13 +1,20 @@
-import type { EvolutionChain, PokemonDetail } from "@/types/pokemon";
+import type {
+  EvolutionChain,
+  PokemonDetail,
+  PokemonApiResponse,
+  SpeciesApiResponse,
+  EvolutionChainApiResponse,
+  PokemonListApiResponse,
+} from "@/types/pokemon";
 
 export const fetchPokemonDetail = async (
   id: string,
 ): Promise<PokemonDetail> => {
   const response = await fetch(`https://pokeapi.co/api/v2/pokemon/${id}`);
-  const pokemonData = await response.json();
+  const pokemonData = (await response.json()) as PokemonApiResponse;
 
   const speciesResponse = await fetch(pokemonData.species.url);
-  const speciesData = await speciesResponse.json();
+  const speciesData = (await speciesResponse.json()) as SpeciesApiResponse;
 
   return {
     ...pokemonData,
@@ -19,10 +26,10 @@ export const fetchPokemonByName = async (
   name: string,
 ): Promise<PokemonDetail> => {
   const response = await fetch(`https://pokeapi.co/api/v2/pokemon/${name}`);
-  const pokemonData = await response.json();
+  const pokemonData = (await response.json()) as PokemonApiResponse;
 
   const speciesResponse = await fetch(pokemonData.species.url);
-  const speciesData = await speciesResponse.json();
+  const speciesData = (await speciesResponse.json()) as SpeciesApiResponse;
 
   return {
     ...pokemonData,
@@ -34,10 +41,13 @@ export const fetchEvolutionChain = async (
   evolutionChainUrl: string,
 ): Promise<EvolutionChain> => {
   const response = await fetch(evolutionChainUrl);
-  return response.json();
+  const data = (await response.json()) as EvolutionChainApiResponse;
+  return data as EvolutionChain;
 };
 
-export const extractEvolutionNames = async (chain: any): Promise<string[]> => {
+export const extractEvolutionNames = async (
+  chain: EvolutionChainApiResponse["chain"],
+): Promise<string[]> => {
   const names: string[] = [];
 
   if (chain.species?.name) {
@@ -47,7 +57,7 @@ export const extractEvolutionNames = async (chain: any): Promise<string[]> => {
       const speciesResponse = await fetch(
         `https://pokeapi.co/api/v2/pokemon-species/${chain.species.name}`,
       );
-      const speciesData = await speciesResponse.json();
+      const speciesData = (await speciesResponse.json()) as SpeciesApiResponse;
 
       if (speciesData.varieties) {
         for (const variety of speciesData.varieties) {
@@ -74,23 +84,24 @@ export const extractEvolutionNames = async (chain: any): Promise<string[]> => {
   return names;
 };
 
-export const fetchAllPokemon = async (): Promise<any[]> => {
+export const fetchAllPokemon = async (): Promise<PokemonDetail[]> => {
   const response = await fetch("https://pokeapi.co/api/v2/pokemon?limit=1");
-  const data = await response.json();
+  const data = (await response.json()) as PokemonListApiResponse;
   const totalCount = data.count;
 
   const allPokemonResponse = await fetch(
     `https://pokeapi.co/api/v2/pokemon?limit=${totalCount}`,
   );
-  const allPokemonData = await allPokemonResponse.json();
+  const allPokemonData =
+    (await allPokemonResponse.json()) as PokemonListApiResponse;
 
   const pokemonWithDetails = await Promise.all(
-    allPokemonData.results.map(async (pokemon: any) => {
+    allPokemonData.results.map(async (pokemon) => {
       const pokemonResponse = await fetch(pokemon.url);
-      const pokemonData = await pokemonResponse.json();
+      const pokemonData = (await pokemonResponse.json()) as PokemonApiResponse;
 
       const speciesResponse = await fetch(pokemonData.species.url);
-      const speciesData = await speciesResponse.json();
+      const speciesData = (await speciesResponse.json()) as SpeciesApiResponse;
 
       const generation = speciesData.generation.name;
 
@@ -100,7 +111,8 @@ export const fetchAllPokemon = async (): Promise<any[]> => {
           const evolutionResponse = await fetch(
             speciesData.evolution_chain.url,
           );
-          const evolutionData = await evolutionResponse.json();
+          const evolutionData =
+            (await evolutionResponse.json()) as EvolutionChainApiResponse;
 
           evolutionFamily = await extractEvolutionNames(evolutionData.chain);
         } catch (error) {
@@ -115,7 +127,7 @@ export const fetchAllPokemon = async (): Promise<any[]> => {
         ...pokemonData,
         generation,
         evolutionFamily,
-      };
+      } as PokemonDetail;
     }),
   );
 

@@ -114,7 +114,7 @@ export default function PokemonFilters({
                 Type 1
               </label>
               <select
-                value={filters.types[0] || ""}
+                value={filters.types[0] ?? ""}
                 onChange={(e) => handleTypeChange(0, e.target.value)}
                 className="w-full rounded-lg border border-white/30 bg-white/20 px-3 py-2 text-white placeholder-white/70 focus:border-transparent focus:ring-2 focus:ring-yellow-300 focus:outline-none"
               >
@@ -135,7 +135,7 @@ export default function PokemonFilters({
                 Type 2
               </label>
               <select
-                value={filters.types[1] || ""}
+                value={filters.types[1] ?? ""}
                 onChange={(e) => handleTypeChange(1, e.target.value)}
                 className="w-full rounded-lg border border-white/30 bg-white/20 px-3 py-2 text-white placeholder-white/70 focus:border-transparent focus:ring-2 focus:ring-yellow-300 focus:outline-none"
               >

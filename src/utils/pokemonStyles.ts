@@ -32,7 +32,7 @@ export const getTypeGradient = (types: Pokemon["types"]) => {
     fairy: "from-pink-300 via-pink-400 to-pink-500",
   };
 
-  return typeGradients[primaryType] || "from-gray-400 via-gray-500 to-gray-600";
+  return typeGradients[primaryType] ?? "from-gray-400 via-gray-500 to-gray-600";
 };
 
 export const getTypeBadgeClasses = (types: Pokemon["types"]) => {
@@ -68,7 +68,7 @@ export const getTypeBadgeClasses = (types: Pokemon["types"]) => {
   };
 
   return (
-    typeBadgeGradients[primaryType] ||
+    typeBadgeGradients[primaryType] ??
     "bg-gradient-to-r from-gray-400 to-gray-600"
   );
 };
@@ -86,7 +86,7 @@ export const formatGeneration = (generation: string) => {
     "generation-ix": "Generation IX",
   };
 
-  return generationMap[generation] || generation;
+  return generationMap[generation] ?? generation;
 };
 
 export const getStatColor = (value: number) => {

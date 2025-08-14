@@ -1,5 +1,7 @@
 "use client";
 
+export const dynamic = "force-dynamic";
+
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
@@ -10,6 +12,7 @@ import {
   TrendingUp,
   Zap,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -46,16 +49,16 @@ export default function PokemonDetailPage() {
 
   const { data: evolutionChain, isLoading: evolutionLoading } = useQuery({
     queryKey: ["evolution-chain", pokemon?.species?.url],
-    queryFn: () => {
+    queryFn: async () => {
       if (!pokemon?.species?.url) return null;
-      return fetch(pokemon.species.url)
-        .then((res) => res.json())
-        .then((speciesData) => {
-          if (speciesData.evolution_chain?.url) {
-            return fetchEvolutionChain(speciesData.evolution_chain.url);
-          }
-          return null;
-        });
+      const response = await fetch(pokemon.species.url);
+      const speciesData = (await response.json()) as {
+        evolution_chain?: { url: string };
+      };
+      if (speciesData.evolution_chain?.url) {
+        return fetchEvolutionChain(speciesData.evolution_chain.url);
+      }
+      return null;
     },
     enabled: !!pokemon?.species?.url,
   });
@@ -132,7 +135,7 @@ export default function PokemonDetailPage() {
                 </div>
                 <div className="text-right">
                   <p className="text-lg font-semibold">
-                    {formatGeneration(pokemon.generation || "")}
+                    {formatGeneration(pokemon.generation ?? "")}
                   </p>
                 </div>
               </div>
@@ -140,14 +143,16 @@ export default function PokemonDetailPage() {
               <div className="mb-6 flex justify-center">
                 <div className="relative">
                   {!mainImageError &&
-                  (pokemon.sprites.other["official-artwork"].front_default ||
+                  (pokemon.sprites.other["official-artwork"].front_default ??
                     pokemon.sprites.front_default) ? (
-                    <img
+                    <Image
                       src={
                         pokemon.sprites.other["official-artwork"]
-                          .front_default || pokemon.sprites.front_default
+                          .front_default ?? pokemon.sprites.front_default
                       }
                       alt={pokemon.name}
+                      width={256}
+                      height={256}
                       className="h-64 w-64 object-contain"
                       onError={() => setMainImageError(true)}
                     />
@@ -192,7 +197,7 @@ export default function PokemonDetailPage() {
                 <div className="text-white">Loading evolutions...</div>
               ) : evolutionPokemon && evolutionPokemon.length > 0 ? (
                 <div className="flex flex-wrap gap-4">
-                  {evolutionPokemon.map((evolution, index) => {
+                  {evolutionPokemon.map((evolution) => {
                     const isCurrent = evolution.name === currentPokemonName;
                     const evolutionGradient = getTypeGradient(evolution.types);
 
@@ -211,9 +216,11 @@ export default function PokemonDetailPage() {
                         >
                           {!evolutionImageErrors[evolution.id] &&
                           evolution.sprites.front_default ? (
-                            <img
+                            <Image
                               src={evolution.sprites.front_default}
                               alt={evolution.name}
+                              width={64}
+                              height={64}
                               className="mx-auto mb-2 h-16 w-16 object-contain"
                               onError={() =>
                                 setEvolutionImageErrors((prev) => ({
@@ -284,7 +291,7 @@ export default function PokemonDetailPage() {
                           speed: <Activity className="h-4 w-4" />,
                         };
                         return (
-                          statIcons[stat.stat.name] || (
+                          statIcons[stat.stat.name] ?? (
                             <TrendingUp className="h-4 w-4" />
                           )
                         );

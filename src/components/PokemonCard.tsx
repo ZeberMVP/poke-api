@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useState } from "react";
 
 import TypeBadge from "@/components/TypeBadge";
@@ -32,18 +33,20 @@ const PokemonCard = ({ data }: { data: Pokemon }) => {
             <div className="flex items-center gap-1">
               <span className="font-bold text-white">HP</span>
               <span className="font-bold text-white">
-                {data.stats?.[0]?.base_stat || 0}
+                {data.stats?.[0]?.base_stat ?? 0}
               </span>
             </div>
           </div>
 
           <div className="relative mb-3 aspect-square overflow-hidden rounded-lg">
             {!imageError && data.sprites.front_default ? (
-              <img
+              <Image
                 src={data.sprites.front_default}
                 alt={data.name}
-                className="pokemon-image"
+                fill
+                className="pokemon-image object-contain"
                 onError={handleImageError}
+                sizes="(max-width: 640px) 288px, 320px"
               />
             ) : (
               <div className="flex h-full w-full items-center justify-center bg-white/10">

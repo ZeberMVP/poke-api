@@ -45,7 +45,7 @@ export function FilterProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    fetchAllPokemonData();
+    void fetchAllPokemonData();
   }, []);
 
   const filteredPokemon = allPokemon.filter((pokemon) => {
