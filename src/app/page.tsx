@@ -1,188 +1,52 @@
 "use client";
 
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { useInView } from "react-intersection-observer";
-
 import PokemonCard from "@/components/PokemonCard";
 import PokemonCardSkeleton from "@/components/PokemonCardSkeleton";
-import type { FilterState } from "@/components/PokemonFilters";
 import PokemonFilters from "@/components/PokemonFilters";
+import { useFilters } from "@/components/FilterContext";
 
-export interface Pokemon {
-  id: number;
-  name: string;
-  url: string;
-  sprites: {
-    front_default: string;
-  };
-  stats: Array<{
-    base_stat: number;
-  }>;
-  types: Array<{
-    type: {
-      name: string;
-    };
-  }>;
-  species: {
-    url: string;
-  };
-  generation?: string;
-  evolutionFamily?: string[];
-}
-
-interface PokemonListResponse {
-  count: number;
-  next: string | null;
-  previous: string | null;
-  results: Array<{
-    name: string;
-    url: string;
-  }>;
-}
-
-interface PokemonPageData {
-  pokemon: Pokemon[];
-  nextPage: number | undefined;
-  hasNextPage: boolean;
-}
-
-const fetchPokemonList = async ({
-  pageParam = 0,
-}: {
-  pageParam: number;
-}): Promise<PokemonPageData> => {
-  const limit = 20;
-  const offset = pageParam * limit;
-
-  const response = await fetch(
-    `https://pokeapi.co/api/v2/pokemon?limit=${limit}&offset=${offset}`,
-  );
-  const data: PokemonListResponse = await response.json();
-
-  const pokemonWithDetails = await Promise.all(
-    data.results.map(async (pokemon) => {
-      const pokemonResponse = await fetch(pokemon.url);
-      const pokemonData = await pokemonResponse.json();
-
-      const speciesResponse = await fetch(pokemonData.species.url);
-      const speciesData = await speciesResponse.json();
-
-      const generation = speciesData.generation.name;
-
-      let evolutionFamily: string[] = [];
-      if (speciesData.evolution_chain?.url) {
-        try {
-          const evolutionResponse = await fetch(
-            speciesData.evolution_chain.url,
-          );
-          const evolutionData = await evolutionResponse.json();
-
-          const extractEvolutionNames = (chain: any): string[] => {
-            const names: string[] = [];
-            if (chain.species?.name) {
-              names.push(chain.species.name);
-            }
-            if (chain.evolves_to) {
-              chain.evolves_to.forEach((evolution: any) => {
-                names.push(...extractEvolutionNames(evolution));
-              });
-            }
-            return names;
-          };
-
-          evolutionFamily = extractEvolutionNames(evolutionData.chain);
-        } catch (error) {
-          console.warn(
-            `Failed to fetch evolution data for ${pokemon.name}:`,
-            error,
-          );
-        }
-      }
-
-      return {
-        ...pokemonData,
-        generation,
-        evolutionFamily,
-      } as Pokemon;
-    }),
-  );
-
-  return {
-    pokemon: pokemonWithDetails,
-    nextPage: data.next ? pageParam + 1 : undefined,
-    hasNextPage: !!data.next,
-  };
-};
+const ITEMS_PER_PAGE_OPTIONS = [20, 40, 60, "All"];
 
 export default function HomePage() {
-  const { ref, inView } = useInView();
-  const [filters, setFilters] = useState<FilterState>({
-    generation: "",
-    types: ["", ""],
-    nameSearch: "",
-  });
-
   const {
-    data,
-    error,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-    status,
-  } = useInfiniteQuery({
-    queryKey: ["pokemon"],
-    queryFn: fetchPokemonList,
-    initialPageParam: 0,
-    getNextPageParam: (lastPage: PokemonPageData) => lastPage.nextPage,
-  });
+    filters,
+    setFilters,
+    filteredPokemon,
+    isLoadingAllPokemon,
+    currentPage,
+    setCurrentPage,
+    itemsPerPage,
+    setItemsPerPage,
+  } = useFilters();
 
-  useEffect(() => {
-    if (inView && hasNextPage && !isFetchingNextPage) {
-      fetchNextPage();
-    }
-  }, [inView, fetchNextPage, hasNextPage, isFetchingNextPage]);
+  const handleFiltersChange = (newFilters: any) => {
+    setFilters(newFilters);
+    setCurrentPage(1);
+  };
 
-  const allPokemon =
-    data?.pages.flatMap((page: PokemonPageData) => page.pokemon) || [];
+  const handleItemsPerPageChange = (newItemsPerPage: number | "All") => {
+    setItemsPerPage(newItemsPerPage);
+    setCurrentPage(1);
+  };
 
-  const filteredPokemon = allPokemon.filter((pokemon) => {
-    const matchesGeneration =
-      !filters.generation || pokemon.generation === filters.generation;
-
-    const selectedTypes = filters.types.filter((type) => type);
-    const matchesTypes =
-      selectedTypes.length === 0 ||
-      selectedTypes.every((selectedType) =>
-        pokemon.types?.some((type) => type.type.name === selectedType),
-      );
-
-    const matchesNameSearch =
-      !filters.nameSearch ||
-      (() => {
-        const searchTerm = filters.nameSearch.toLowerCase();
-
-        if (pokemon.name.toLowerCase().includes(searchTerm)) {
-          return true;
-        }
-
-        if (pokemon.evolutionFamily) {
-          return pokemon.evolutionFamily.some((evolutionName) =>
-            evolutionName.toLowerCase().includes(searchTerm),
-          );
-        }
-
-        return false;
-      })();
-
-    return matchesGeneration && matchesTypes && matchesNameSearch;
-  });
+  const totalPages =
+    itemsPerPage === "All"
+      ? 1
+      : Math.ceil(filteredPokemon.length / itemsPerPage);
+  const startIndex =
+    itemsPerPage === "All" ? 0 : (currentPage - 1) * itemsPerPage;
+  const endIndex =
+    itemsPerPage === "All" ? filteredPokemon.length : startIndex + itemsPerPage;
+  const currentPokemon = filteredPokemon.slice(startIndex, endIndex);
 
   const renderContent = () => {
-    if (status === "pending") {
+    if (isLoadingAllPokemon) {
       return (
         <div className="mt-8">
-          <ul className="grid w-full grid-cols-1 gap-16 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <div className="mb-4 text-center text-lg opacity-90">
+            Loading all Pokemon...
+          </div>
+          <ul className="grid w-full grid-cols-1 place-items-center gap-16 md:grid-cols-2 md:place-items-start xl:grid-cols-3 2xl:grid-cols-4">
             {Array.from({ length: 8 }).map((_, index) => (
               <PokemonCardSkeleton key={index} />
             ))}
@@ -191,13 +55,9 @@ export default function HomePage() {
       );
     }
 
-    if (status === "error") {
-      return <div className="text-lg opacity-90">Error: {error.message}</div>;
-    }
-
-    return (
-      <div className="mt-8">
-        {filteredPokemon.length === 0 ? (
+    if (filteredPokemon.length === 0) {
+      return (
+        <div className="mt-8">
           <div className="py-12 text-center">
             <div className="mb-2 text-xl font-medium text-white/80">
               No Pokemon found matching your filters
@@ -206,21 +66,70 @@ export default function HomePage() {
               Try adjusting your search term, generation, or type filters
             </div>
           </div>
-        ) : (
-          <ul className="grid w-full grid-cols-1 gap-16 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {filteredPokemon.map((p: Pokemon) => (
-              <PokemonCard data={p} key={p.name} />
-            ))}
-          </ul>
-        )}
+        </div>
+      );
+    }
 
-        {hasNextPage && filteredPokemon.length > 0 && (
-          <div ref={ref} className="mt-8 flex justify-center">
-            {isFetchingNextPage ? (
-              <div className="text-lg opacity-90">Loading more Pokemon...</div>
-            ) : (
-              <div className="text-lg opacity-90">Scroll to load more</div>
-            )}
+    return (
+      <div className="mt-8">
+        <div className="mb-6 flex flex-col items-center gap-4 sm:flex-row sm:justify-between">
+          <div className="text-center text-lg opacity-90 sm:text-left">
+            Showing {filteredPokemon.length} Pokemon
+            {totalPages > 1 && ` (Page ${currentPage} of ${totalPages})`}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <label htmlFor="items-per-page" className="text-sm text-white/80">
+              Pokemon per page:
+            </label>
+            <select
+              id="items-per-page"
+              value={itemsPerPage}
+              onChange={(e) =>
+                handleItemsPerPageChange(
+                  e.target.value === "All" ? "All" : Number(e.target.value),
+                )
+              }
+              className="rounded border border-white/20 bg-white/10 px-3 py-1 text-white focus:border-white/40 focus:outline-none [&>option]:bg-gray-800 [&>option]:text-white"
+            >
+              {ITEMS_PER_PAGE_OPTIONS.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <ul className="grid w-full grid-cols-1 place-items-center gap-16 md:grid-cols-2 md:place-items-start xl:grid-cols-3 2xl:grid-cols-4">
+          {currentPokemon.map((p) => (
+            <PokemonCard data={p} key={p.name} />
+          ))}
+        </ul>
+
+        {totalPages > 1 && (
+          <div className="mt-8 flex justify-center gap-2">
+            <button
+              onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+              disabled={currentPage === 1}
+              className="rounded bg-white/10 px-4 py-2 text-white transition-colors hover:bg-white/20 disabled:opacity-50 disabled:hover:bg-white/10"
+            >
+              Previous
+            </button>
+
+            <span className="flex items-center px-4 py-2 text-white">
+              {currentPage} / {totalPages}
+            </span>
+
+            <button
+              onClick={() =>
+                setCurrentPage(Math.min(totalPages, currentPage + 1))
+              }
+              disabled={currentPage === totalPages}
+              className="rounded bg-white/10 px-4 py-2 text-white transition-colors hover:bg-white/20 disabled:hover:bg-white/10"
+            >
+              Next
+            </button>
           </div>
         )}
       </div>
@@ -233,7 +142,10 @@ export default function HomePage() {
         <h1 className="text-5xl font-extrabold tracking-tight text-white sm:text-[5rem]">
           Pokemon <span className="text-yellow-300">API</span>
         </h1>
-        <PokemonFilters filters={filters} onFiltersChange={setFilters} />
+        <PokemonFilters
+          filters={filters}
+          onFiltersChange={handleFiltersChange}
+        />
         {renderContent()}
       </div>
     </main>
