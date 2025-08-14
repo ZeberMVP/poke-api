@@ -28,6 +28,7 @@ export interface Pokemon {
     url: string;
   };
   generation?: string;
+  evolutionFamily?: string[];
 }
 
 interface PokemonListResponse {
@@ -69,9 +70,40 @@ const fetchPokemonList = async ({
 
       const generation = speciesData.generation.name;
 
+      let evolutionFamily: string[] = [];
+      if (speciesData.evolution_chain?.url) {
+        try {
+          const evolutionResponse = await fetch(
+            speciesData.evolution_chain.url,
+          );
+          const evolutionData = await evolutionResponse.json();
+
+          const extractEvolutionNames = (chain: any): string[] => {
+            const names: string[] = [];
+            if (chain.species?.name) {
+              names.push(chain.species.name);
+            }
+            if (chain.evolves_to) {
+              chain.evolves_to.forEach((evolution: any) => {
+                names.push(...extractEvolutionNames(evolution));
+              });
+            }
+            return names;
+          };
+
+          evolutionFamily = extractEvolutionNames(evolutionData.chain);
+        } catch (error) {
+          console.warn(
+            `Failed to fetch evolution data for ${pokemon.name}:`,
+            error,
+          );
+        }
+      }
+
       return {
         ...pokemonData,
         generation,
+        evolutionFamily,
       } as Pokemon;
     }),
   );
@@ -88,6 +120,7 @@ export default function HomePage() {
   const [filters, setFilters] = useState<FilterState>({
     generation: "",
     types: ["", ""],
+    nameSearch: "",
   });
 
   const {
@@ -124,7 +157,25 @@ export default function HomePage() {
         pokemon.types?.some((type) => type.type.name === selectedType),
       );
 
-    return matchesGeneration && matchesTypes;
+    const matchesNameSearch =
+      !filters.nameSearch ||
+      (() => {
+        const searchTerm = filters.nameSearch.toLowerCase();
+
+        if (pokemon.name.toLowerCase().includes(searchTerm)) {
+          return true;
+        }
+
+        if (pokemon.evolutionFamily) {
+          return pokemon.evolutionFamily.some((evolutionName) =>
+            evolutionName.toLowerCase().includes(searchTerm),
+          );
+        }
+
+        return false;
+      })();
+
+    return matchesGeneration && matchesTypes && matchesNameSearch;
   });
 
   const renderContent = () => {
@@ -152,7 +203,7 @@ export default function HomePage() {
               No Pokemon found matching your filters
             </div>
             <div className="text-white/60">
-              Try adjusting your generation or type filters
+              Try adjusting your search term, generation, or type filters
             </div>
           </div>
         ) : (

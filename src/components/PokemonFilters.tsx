@@ -1,6 +1,7 @@
 export interface FilterState {
   generation: string;
   types: string[];
+  nameSearch: string;
 }
 
 interface PokemonFiltersProps {
@@ -57,11 +58,32 @@ export default function PokemonFilters({
     onFiltersChange({ ...filters, types: newTypes });
   };
 
+  const handleNameSearchChange = (value: string) => {
+    onFiltersChange({ ...filters, nameSearch: value });
+  };
+
   return (
     <div className="mx-auto mb-8 w-full max-w-4xl">
       <div className="rounded-xl border border-white/20 bg-white/10 p-6 backdrop-blur-sm">
         <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
           <div className="flex flex-1 flex-col gap-4 sm:flex-row">
+            <div className="flex-1">
+              <label
+                htmlFor="name-search"
+                className="mb-2 block text-sm font-medium text-white"
+              >
+                Search Pokemon
+              </label>
+              <input
+                id="name-search"
+                type="text"
+                value={filters.nameSearch}
+                onChange={(e) => handleNameSearchChange(e.target.value)}
+                placeholder="Search by name"
+                className="w-full rounded-lg border border-white/30 bg-white/20 px-3 py-2 text-white placeholder-white/70 focus:border-transparent focus:ring-2 focus:ring-yellow-300 focus:outline-none"
+              />
+            </div>
+
             <div className="flex-1">
               <label
                 htmlFor="generation-filter"
